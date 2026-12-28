@@ -11,50 +11,47 @@ interface ThemeContextType {
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
+const STORAGE_KEY = 'defectmind-theme';
+
+function applyTheme(nextTheme: Theme) {
+  const root = document.documentElement;
+  if (nextTheme === 'dark') {
+    root.classList.add('dark');
+    root.classList.remove('light');
+    root.style.colorScheme = 'dark';
+  } else {
+    root.classList.remove('dark');
+    root.classList.add('light');
+    root.style.colorScheme = 'light';
+  }
+}
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [theme, setThemeState] = useState<Theme>('dark');
-  const [mounted, setMounted] = useState(false);
+  const [theme, setThemeState] = useState<Theme>('light');
 
   useEffect(() => {
-    // Check stored theme in localStorage
-    const savedTheme = localStorage.getItem('defectmind-theme') as Theme | null;
-    if (savedTheme === 'light' || savedTheme === 'dark') {
-      setThemeState(savedTheme);
-      applyTheme(savedTheme);
+    const saved = localStorage.getItem(STORAGE_KEY) as Theme | null;
+    if (saved === 'light' || saved === 'dark') {
+      setThemeState(saved);
+      applyTheme(saved);
     } else {
-      // Default to dark theme for developer-first experience
-      setThemeState('dark');
-      applyTheme('dark');
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const initial: Theme = prefersDark ? 'dark' : 'light';
+      setThemeState(initial);
+      applyTheme(initial);
     }
-    setMounted(true);
   }, []);
-
-  const applyTheme = (newTheme: Theme) => {
-    const root = document.documentElement;
-    if (newTheme === 'dark') {
-      root.classList.add('dark');
-      root.classList.remove('light');
-      root.style.colorScheme = 'dark';
-    } else {
-      root.classList.remove('dark');
-      root.classList.add('light');
-      root.style.colorScheme = 'light';
-    }
-  };
 
   const setTheme = (newTheme: Theme) => {
     setThemeState(newTheme);
-    localStorage.setItem('defectmind-theme', newTheme);
+    localStorage.setItem(STORAGE_KEY, newTheme);
     applyTheme(newTheme);
   };
 
   const toggleTheme = () => {
-    const nextTheme: Theme = theme === 'dark' ? 'light' : 'dark';
-    setTheme(nextTheme);
+    setTheme(theme === 'dark' ? 'light' : 'dark');
   };
 
-  // Prevent flash of unstyled content during SSR hydration
   return (
     <ThemeContext.Provider value={{ theme, toggleTheme, setTheme }}>
       {children}

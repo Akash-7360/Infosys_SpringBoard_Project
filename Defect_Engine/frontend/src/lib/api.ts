@@ -50,8 +50,11 @@ export interface HistoricalBugItem {
 
 export interface WorkflowStep {
   agent: string;
+  status?: 'completed' | 'failed';
+  source?: 'llm' | 'rules';
   timestamp: string;
   summary: string;
+  error?: string;
 }
 
 // -------------------------------------------------------------
@@ -129,13 +132,16 @@ export interface TechnicalRecommendations {
 
 export interface RemediationInfo {
   recommended_fixes: RemediationApproach[];
-  suggested_patch_diff: string;
+  suggested_patch_diff?: string | null;
+  is_template_patch?: boolean;
+  patch_label?: string | null;
   technical_recommendations?: TechnicalRecommendations;
   step_by_step_mitigation: string[];
   verification_testing_advice: string;
   confidence_score: number;
   evidence_status: 'Sufficient Evidence' | 'Insufficient Evidence' | 'Heuristic Guideline';
   is_speculative: boolean;
+  source?: 'llm' | 'rules';
 }
 
 // -------------------------------------------------------------
@@ -166,9 +172,18 @@ export interface BugSubmissionResponse {
   workflow_steps?: WorkflowStep[];
 
   // Milestone 3 Structured Findings
-  root_cause_info?: RootCauseInfo;
-  duplicate_info?: DuplicateInfo;
+  triage_info?: {
+    severity?: string;
+    priority?: string;
+    component?: string;
+    confidence_score?: number;
+    triage_reasoning?: string;
+    source?: 'llm' | 'rules';
+  };
+  root_cause_info?: RootCauseInfo & { source?: 'llm' | 'rules' };
+  duplicate_info?: DuplicateInfo & { source?: 'llm' | 'rules' };
   remediation_info?: RemediationInfo;
+  agent_sources?: Record<string, 'llm' | 'rules'>;
 
   // Milestone 4 Knowledge Base Growth & Resolution Tracking
   resolved_at?: string;
@@ -264,6 +279,12 @@ export interface SystemicPatternAnalytics {
   recurring_themes: RecurringThemeItem[];
   systemic_hotspots: SystemicHotspotItem[];
   architectural_recommendations: ArchitecturalRecommendation[];
+  is_user_data_only?: boolean;
+  baseline_reference_summary?: {
+    total_reference_defects: number;
+    repositories: string[];
+    components: string[];
+  };
 }
 
 export interface SimilarBugSearchRequest {
@@ -279,6 +300,42 @@ export interface SimilarBugResponse {
   results: HistoricalBugItem[];
 }
 
+export interface StreamAgentEvent {
+  event: 'agent_start' | 'agent_complete' | 'agent_error' | 'result' | 'error';
+  agent?: string;
+  label?: string;
+  source?: 'llm' | 'rules';
+  summary?: string;
+  error?: string;
+  detail?: string;
+  data?: BugSubmissionResponse;
+}
+
+export function extractApiErrorMessage(err: unknown): string {
+  if (axios.isAxiosError(err)) {
+    const status = err.response?.status;
+    const data = err.response?.data as { detail?: string; message?: string; retry_after_seconds?: number } | undefined;
+    if (status === 429) {
+      const wait = data?.retry_after_seconds ? ` Please wait ${data.retry_after_seconds}s and try again.` : ' Please wait a moment and try again.';
+      return `Rate limit reached.${wait}`;
+    }
+    if (status && data?.detail) {
+      return typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail);
+    }
+    if (status && data?.message) {
+      return data.message;
+    }
+    if (!err.response) {
+      return 'Cannot reach the DefectMind backend. Ensure the API server is running and try again.';
+    }
+    return `Request failed with status ${status}.`;
+  }
+  if (err instanceof Error) {
+    return err.message;
+  }
+  return 'An unexpected error occurred.';
+}
+
 export const submitBugReport = async (formData: FormData): Promise<BugSubmissionResponse> => {
   const response = await axios.post<BugSubmissionResponse>(`${API_BASE_URL}/bugs/submit`, formData, {
     headers: {
@@ -286,6 +343,85 @@ export const submitBugReport = async (formData: FormData): Promise<BugSubmission
     },
   });
   return response.data;
+};
+
+export const submitBugReportStream = async (
+  formData: FormData,
+  onEvent: (ev: StreamAgentEvent) => void
+): Promise<BugSubmissionResponse> => {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}/bugs/submit/stream`, {
+      method: 'POST',
+      body: formData,
+    });
+  } catch {
+    throw new Error('Cannot reach the DefectMind backend. Ensure the API server is running and try again.');
+  }
+
+  if (!response.ok) {
+    let detail = `Request failed with status ${response.status}.`;
+    try {
+      const errJson = await response.json();
+      if (response.status === 429) {
+        const wait = errJson?.retry_after_seconds ? ` Please wait ${errJson.retry_after_seconds}s and try again.` : ' Please wait a moment and try again.';
+        detail = `Rate limit reached.${wait}`;
+      } else if (errJson?.detail) {
+        detail = typeof errJson.detail === 'string' ? errJson.detail : JSON.stringify(errJson.detail);
+      } else if (errJson?.message) {
+        detail = errJson.message;
+      }
+    } catch {
+      // keep default detail
+    }
+    throw new Error(detail);
+  }
+
+  const reader = response.body?.getReader();
+  if (!reader) {
+    throw new Error('Streaming response is not supported by this browser.');
+  }
+
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let finalResult: BugSubmissionResponse | null = null;
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+
+    const blocks = buffer.split('\n\n');
+    buffer = blocks.pop() || '';
+
+    for (const block of blocks) {
+      if (!block.trim()) continue;
+      let eventName = 'message';
+      let dataLine = '';
+      for (const line of block.split('\n')) {
+        if (line.startsWith('event:')) {
+          eventName = line.slice(6).trim();
+        } else if (line.startsWith('data:')) {
+          dataLine += line.slice(5).trim();
+        }
+      }
+      if (!dataLine) continue;
+      const parsed = JSON.parse(dataLine);
+      if (eventName === 'result') {
+        finalResult = parsed as BugSubmissionResponse;
+        onEvent({ event: 'result', data: finalResult });
+      } else if (eventName === 'error') {
+        throw new Error(parsed.detail || 'Pipeline execution failed.');
+      } else {
+        onEvent({ ...parsed, event: eventName as StreamAgentEvent['event'] });
+      }
+    }
+  }
+
+  if (!finalResult) {
+    throw new Error('Stream ended before returning a final report.');
+  }
+  return finalResult;
 };
 
 export const searchSimilarBugs = async (req: SimilarBugSearchRequest): Promise<SimilarBugResponse> => {
