@@ -32,6 +32,7 @@ class BugSubmission(Base):
     # Serialization of complex structures
     parsed_log_json = Column(Text, nullable=True)
     agent_logs_json = Column(Text, nullable=True)
+    triage_json = Column(Text, nullable=True)
     root_cause_json = Column(Text, nullable=True)
     duplicate_json = Column(Text, nullable=True)
     remediation_json = Column(Text, nullable=True)
@@ -109,9 +110,11 @@ class BugSubmissionResponse(BaseModel):
     workflow_steps: Optional[List[Dict[str, Any]]] = None
 
     # M3 Structured Agent Outputs
+    triage_info: Optional[Dict[str, Any]] = None
     root_cause_info: Optional[Dict[str, Any]] = None
     duplicate_info: Optional[Dict[str, Any]] = None
     remediation_info: Optional[Dict[str, Any]] = None
+    agent_sources: Optional[Dict[str, str]] = None
 
     # M4 Knowledge Base Growth Status
     resolved_at: Optional[datetime] = None
@@ -192,5 +195,7 @@ class SystemicPatternAnalytics(BaseModel):
     recurring_themes: List[RecurringThemeItem]
     systemic_hotspots: List[SystemicHotspotItem]
     architectural_recommendations: List[Dict[str, str]]
+    is_user_data_only: bool = True
+    baseline_reference_summary: Optional[Dict[str, Any]] = None
 
 

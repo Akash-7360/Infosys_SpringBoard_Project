@@ -9,28 +9,26 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        background: "rgb(var(--bg-rgb) / <alpha-value>)",
-        surface: "rgb(var(--surface-rgb) / <alpha-value>)",
-        "surface-border": "rgb(var(--surface-border-rgb) / <alpha-value>)",
-        card: "rgb(var(--card-rgb) / <alpha-value>)",
-        primary: {
-          50: "#eef2ff",
-          100: "#e0e7ff",
-          500: "#6366f1",
-          600: "#4f46e5",
-          700: "#4338ca",
-        },
-        accent: {
-          cyan: "#06b6d4",
-          violet: "#8b5cf6",
-          emerald: "#10b981",
-          amber: "#f59e0b",
-          rose: "#f43f5e"
-        }
+        bg: "var(--bg)",
+        surface: "var(--surface)",
+        "surface-subtle": "var(--surface-subtle)",
+        border: "var(--border)",
+        text: "var(--text)",
+        muted: "var(--muted)",
+        accent: "var(--accent)",
+        "accent-hover": "var(--accent-hover)",
+        "on-accent": "var(--on-accent)",
+        a2: "var(--a2)",
       },
       fontFamily: {
-        mono: ['JetBrains Mono', 'Fira Code', 'Consolas', 'monospace'],
-        sans: ['Inter', 'system-ui', 'sans-serif'],
+        heading: ['var(--font-heading)', 'system-ui', 'sans-serif'],
+        sans: ['var(--font-sans)', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+        mono: ['var(--font-mono)', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+      },
+      transitionDuration: {
+        150: '150ms',
+        160: '160ms',
+        200: '200ms',
       }
     },
   },

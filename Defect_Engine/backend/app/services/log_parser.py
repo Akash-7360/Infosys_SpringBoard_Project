@@ -233,7 +233,7 @@ def parse_stack_frames(log_text: str) -> Tuple[List[LogFrameInfo], List[LogFrame
         # 5. Go Panic pattern: main.ProcessQueue(0x...)\n\t/app/worker.go:88 +0x45
         if i + 1 < len(lines):
             next_line = lines[i + 1].strip()
-            go_func_match = re.search(r'^([a-zA-Z0-9_./-]+(?:\.[a-zA-Z0-9_]+)+)\(', line_str)
+            go_func_match = re.search(r'^([a-zA-Z0-9_./-]+(?:\.[a-zA-Z0-9_*()]+)+)\(', line_str)
             go_file_match = re.search(r'^\t?([a-zA-Z0-9_./\\-]+\.go):(\d+)', next_line)
             if go_func_match and go_file_match:
                 func_name = go_func_match.group(1)

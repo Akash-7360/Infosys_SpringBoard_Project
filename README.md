@@ -47,3 +47,33 @@ Infosys_SpringBoard_Project/
 7. **Continuous Knowledge Base Growth (M4.2)**: 1-click confirmation dynamically embeds verified fixes back into ChromaDB using the 3-chunk ingestion strategy.
 
 For complete technical specifications, see **[`Defect_Engine/PROJECT_REPORT_FINAL.md`](Defect_Engine/PROJECT_REPORT_FINAL.md)**.
+
+---
+
+## Quick Start
+
+### 1. Backend (FastAPI + LangGraph + ChromaDB)
+```bash
+cd Defect_Engine/backend
+pip3 install -r requirements.txt
+python3 scripts/seed_historical_data.py
+python3 -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+### 2. Frontend (Next.js 14)
+```bash
+cd Defect_Engine/frontend
+npm install
+npm run dev
+```
+Open `http://localhost:3000` (Triage `/`, History `/history`, Insights `/insights`, and dedicated report URLs `/reports/[id]`).
+
+### 3. Tests & Validation
+```bash
+cd Defect_Engine/backend
+python3 tests/run_tests.py
+python3 -m pytest tests/test_phase2_fixes.py -v
+python3 scripts/validate_m2_accuracy.py
+python3 scripts/validate_m3_accuracy.py
+python3 scripts/validate_m4_accuracy.py
+```

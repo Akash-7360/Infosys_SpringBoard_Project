@@ -120,7 +120,7 @@ async def run_m3_accuracy_validation():
         pred_rc_status = rc_info.get("evidence_status", "")
         rc_conf = rc_info.get("confidence_score", 0.0)
 
-        pred_patch = rem_info.get("suggested_patch_diff", "")
+        pred_patch = rem_info.get("suggested_patch_diff") or ""
         pred_fixes = rem_info.get("recommended_fixes", [])
         pred_grounding = pred_fixes[0].get("grounding_type") if pred_fixes else ""
         pred_speculative = rem_info.get("is_speculative", False)
@@ -164,8 +164,11 @@ async def run_m3_accuracy_validation():
         if m_conf:
             rc_confidence_valid += 1
 
-        # Remediation matches
-        m_patch = ("--- a/" in pred_patch and "+++ b/" in pred_patch)
+        # Remediation matches (speculative cases omit patch and provide mitigation steps)
+        if exp_speculative:
+            m_patch = (pred_patch == "" and len(rem_info.get("step_by_step_mitigation", [])) > 0)
+        else:
+            m_patch = ("--- a/" in pred_patch and "+++ b/" in pred_patch)
         if m_patch:
             rem_patch_valid += 1
 

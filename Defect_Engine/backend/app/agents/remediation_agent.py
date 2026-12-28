@@ -1,7 +1,9 @@
+import asyncio
 from datetime import datetime, timezone
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional
 from app.agents.state import DefectAnalysisState
-from app.core.config import settings
+from app.core.llm import invoke_llm_structured
+from app.models.agent_state import RemediationLLMOutput
 
 
 def generate_unified_diff(
@@ -266,51 +268,56 @@ async def remediation_agent_node(state: DefectAnalysisState) -> Dict[str, Any]:
         "error_handling_improvements": error_handling_improvements
     }
 
-    # 4. Generate Unified Diff Code Patch
-    patch_diff = generate_unified_diff(
-        file_path=file_path,
-        func_name=func_name,
-        line_num=line_num,
-        exc_type=exc_type,
-        failure_mech=failure_mech,
-        top_rag_bug=top_rag_bug
-    )
+    # 4. Generate Unified Diff Code Patch (only when diagnostic evidence is sufficient)
+    patch_diff: Optional[str] = None
+    is_template_patch = False
+    patch_label: Optional[str] = None
+    source = "rules"
 
-    # 5. Optional LLM Refinement if API key available
-    if settings.OPENAI_API_KEY and not is_speculative:
-        try:
-            import json
-            from langchain_openai import ChatOpenAI
-            from langchain_core.prompts import PromptTemplate
-            llm = ChatOpenAI(model=settings.OPENAI_MODEL, api_key=settings.OPENAI_API_KEY, temperature=0.1)
-            prompt = PromptTemplate.from_template(
+    if not is_speculative:
+        llm_res = await asyncio.to_thread(
+            invoke_llm_structured,
+            (
                 "You are an expert software remediation engineer.\n"
                 "Root Cause: {root_cause}\n"
                 "Target File: {file_path}:{line_num}\n"
                 "Historical Solution: {hist_res}\n"
                 "Generate a standard unified diff (starting with --- a/ and +++ b/) and 3 code modifications.\n"
                 "Return JSON with keys: patch_diff, code_modifications (list)."
-            )
-            chain = prompt | llm
-            res = chain.invoke({
+            ),
+            {
                 "root_cause": primary_hypothesis,
                 "file_path": file_path,
                 "line_num": line_num,
                 "hist_res": historical_resolution
-            })
-            data = json.loads(res.content)
-            if data.get("patch_diff"):
-                patch_diff = data["patch_diff"]
-            if data.get("code_modifications"):
-                technical_recommendations["code_modifications"] = data["code_modifications"]
-        except Exception:
-            pass
+            },
+            RemediationLLMOutput,
+        )
+        if llm_res is not None:
+            patch_diff = llm_res.patch_diff
+            technical_recommendations["code_modifications"] = llm_res.code_modifications
+            source = "llm"
+            is_template_patch = False
+            patch_label = None
+        else:
+            patch_diff = generate_unified_diff(
+                file_path=file_path,
+                func_name=func_name,
+                line_num=line_num,
+                exc_type=exc_type,
+                failure_mech=failure_mech,
+                top_rag_bug=top_rag_bug
+            )
+            is_template_patch = True
+            patch_label = "Example pattern, not generated from your code"
 
-    step_by_step = code_modifications + validation_steps[:2]
+    step_by_step = technical_recommendations["code_modifications"] + validation_steps[:2]
 
     remediation_output = {
         "recommended_fixes": recommended_fixes,
         "suggested_patch_diff": patch_diff,
+        "is_template_patch": is_template_patch,
+        "patch_label": patch_label,
         "technical_recommendations": technical_recommendations,
         "step_by_step_mitigation": step_by_step,
         "verification_testing_advice": (
@@ -318,15 +325,18 @@ async def remediation_agent_node(state: DefectAnalysisState) -> Dict[str, Any]:
         ),
         "confidence_score": round(conf_score, 2),
         "evidence_status": evidence_status,
-        "is_speculative": is_speculative
+        "is_speculative": is_speculative,
+        "source": source,
     }
 
     step_log = {
         "agent": "RemediationAgent",
+        "status": "completed",
+        "source": source,
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "summary": (
-            f"Generated Unified Diff patch for `{file_path}` and {len(recommended_fixes)} fix approaches. "
-            f"Grounding: {grounding_type} (Confidence: {int(conf_score * 100)}%)."
+            f"{'Mitigation guidance only (insufficient trace evidence)' if patch_diff is None else f'Generated Unified Diff patch for `{file_path}`'} "
+            f"and {len(recommended_fixes)} fix approaches. Grounding: {grounding_type} (Confidence: {int(conf_score * 100)}%, {source})."
         )
     }
 

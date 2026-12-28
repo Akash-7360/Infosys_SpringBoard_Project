@@ -1,8 +1,10 @@
+import asyncio
 from datetime import datetime, timezone
 from typing import Dict, Any, List
 from app.agents.state import DefectAnalysisState
 from app.services.rag_pipeline import rag_pipeline_service
-from app.core.config import settings
+from app.core.llm import invoke_llm_structured
+from app.models.agent_state import RootCauseLLMOutput
 
 
 def deduce_failure_mechanism(exc_type: str, title: str, desc: str, offending_func: str) -> str:
@@ -66,10 +68,11 @@ async def root_cause_agent_node(state: DefectAnalysisState) -> Dict[str, Any]:
     offending_func = failure_point.get("method_name") or top_frame.get("function_name") or "Unknown Function"
     offending_line = failure_point.get("line_number") or top_frame.get("line_number") or 0
 
-    # 1. RAG Historical Evidence
+    # 1. RAG Historical Evidence (off event loop)
     retrieved_docs = state.get("retrieved_docs", [])
     if not retrieved_docs:
-        retrieved_docs = rag_pipeline_service.retrieve_similar_defects(
+        retrieved_docs = await asyncio.to_thread(
+            rag_pipeline_service.retrieve_similar_defects,
             title=title,
             description=desc,
             stack_trace=trace,
@@ -168,22 +171,19 @@ async def root_cause_agent_node(state: DefectAnalysisState) -> Dict[str, Any]:
         )
 
     # 5. Optional LLM Refinement if API Key is configured
-    if settings.OPENAI_API_KEY and evidence_status != "Insufficient Evidence":
-        try:
-            import json
-            from langchain_openai import ChatOpenAI
-            from langchain_core.prompts import PromptTemplate
-            llm = ChatOpenAI(model=settings.OPENAI_MODEL, api_key=settings.OPENAI_API_KEY, temperature=0.1)
-            prompt = PromptTemplate.from_template(
+    source = "rules"
+    if evidence_status != "Insufficient Evidence":
+        llm_res = await asyncio.to_thread(
+            invoke_llm_structured,
+            (
                 "You are an expert Root Cause Analysis agent.\n"
                 "Defect: {title} | Component: {component} | Severity: {severity}\n"
                 "Exception: {exc_type} - {exc_msg}\n"
                 "Failure Point: {offending_func} in {offending_file}:{offending_line}\n"
                 "Top RAG Evidence: {rag_evidence}\n"
                 "Return JSON with exact keys: primary_hypothesis, secondary_hypotheses (list), agent_reasoning, confidence_score (0.0-1.0)."
-            )
-            chain = prompt | llm
-            res = chain.invoke({
+            ),
+            {
                 "title": title,
                 "component": component,
                 "severity": severity,
@@ -193,18 +193,16 @@ async def root_cause_agent_node(state: DefectAnalysisState) -> Dict[str, Any]:
                 "offending_file": offending_file,
                 "offending_line": offending_line,
                 "rag_evidence": str(supporting_evidence[:2])
-            })
-            data = json.loads(res.content)
-            if data.get("primary_hypothesis"):
-                primary_hypothesis = data["primary_hypothesis"]
-            if data.get("secondary_hypotheses"):
-                secondary_hypotheses = data["secondary_hypotheses"]
-            if data.get("agent_reasoning"):
-                agent_reasoning = data["agent_reasoning"]
-            if data.get("confidence_score"):
-                confidence = float(data["confidence_score"])
-        except Exception:
-            pass
+            },
+            RootCauseLLMOutput,
+        )
+        if llm_res is not None:
+            primary_hypothesis = llm_res.primary_hypothesis
+            if llm_res.secondary_hypotheses:
+                secondary_hypotheses = llm_res.secondary_hypotheses
+            agent_reasoning = llm_res.agent_reasoning
+            confidence = llm_res.confidence_score
+            source = "llm"
 
     # Backwards compatibility strings
     root_cause_summary = primary_hypothesis
@@ -225,15 +223,18 @@ async def root_cause_agent_node(state: DefectAnalysisState) -> Dict[str, Any]:
         "evidence_status": evidence_status,
         "supporting_evidence": supporting_evidence,
         "root_cause_summary": root_cause_summary,
-        "detailed_explanation": detailed_explanation
+        "detailed_explanation": detailed_explanation,
+        "source": source,
     }
 
     step_log = {
         "agent": "RootCauseAgent",
+        "status": "completed",
+        "source": source,
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "summary": (
             f"Delineated Root Cause: '{primary_hypothesis[:80]}...' "
-            f"(Status: {evidence_status}, Confidence: {int(confidence * 100)}%)."
+            f"(Status: {evidence_status}, Confidence: {int(confidence * 100)}%, {source})."
         )
     }
 

@@ -4,6 +4,10 @@ from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+_BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+_DEFAULT_CHROMA_DIR = os.path.join(_BACKEND_DIR, "chroma_db")
+
+
 class Settings(BaseSettings):
     PROJECT_NAME: str = "Autonomous Software Defect Analysis & Multi-Agent Triage Engine"
     ENV: str = "development"
@@ -31,13 +35,24 @@ class Settings(BaseSettings):
     # Database Settings: Defaults to local SQLite, easily overridden with Supabase PostgreSQL URL
     DATABASE_URL: str = "sqlite+aiosqlite:///./defect_engine.db"
 
-    # Vector DB Settings
-    CHROMA_PERSIST_DIR: str = "./chroma_db"
+    # Vector DB Settings (single absolute path anchored to backend/chroma_db)
+    CHROMA_PERSIST_DIR: str = _DEFAULT_CHROMA_DIR
     EMBEDDING_MODEL_NAME: str = "all-MiniLM-L6-v2"
 
-    # LLM Settings (Optional)
+    @field_validator("CHROMA_PERSIST_DIR", mode="before")
+    @classmethod
+    def resolve_chroma_dir(cls, v: str) -> str:
+        if not v:
+            return _DEFAULT_CHROMA_DIR
+        if os.path.isabs(v):
+            return v
+        return os.path.abspath(os.path.join(_BACKEND_DIR, v))
+
+    # LLM Settings (Optional, supports any OpenAI-compatible provider)
     OPENAI_API_KEY: str = ""
+    OPENAI_BASE_URL: str = ""
     OPENAI_MODEL: str = "gpt-4o-mini"
+    OPENAI_TIMEOUT: float = 20.0
 
     # Rate Limiting Settings
     RATE_LIMIT_ENABLED: bool = True

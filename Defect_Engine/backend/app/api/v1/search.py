@@ -1,3 +1,4 @@
+import asyncio
 from fastapi import APIRouter, Request
 from app.core.config import settings
 from app.core.limiter import limiter
@@ -18,7 +19,8 @@ async def search_similar_defects(request: Request, req: SimilarBugSearchRequest)
     Performs hybrid cosine semantic search over historical bug database
     with repository and component metadata filtering.
     """
-    raw_results = vector_store_service.search_similar(
+    raw_results = await asyncio.to_thread(
+        vector_store_service.search_similar,
         query_text=req.query_text,
         top_k=req.top_k,
         repository=req.repository,

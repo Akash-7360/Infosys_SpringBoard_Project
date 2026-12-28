@@ -33,6 +33,7 @@ class ParsedLogResult(BaseModel):
     application_frames: List[LogFrameInfo] = []
     stdlib_frames: List[LogFrameInfo] = []
     noise_lines_removed: int = 0
+    source: Literal["llm", "rules"] = "rules"
 
 
 class TriageAgentOutput(BaseModel):
@@ -41,6 +42,15 @@ class TriageAgentOutput(BaseModel):
     component: str = Field("General", description="System component or module name")
     confidence_score: float = Field(0.85, description="Confidence score between 0.0 and 1.0")
     triage_reasoning: str = ""
+    source: Literal["llm", "rules"] = "rules"
+
+
+class TriageLLMOutput(BaseModel):
+    severity: Literal["Critical", "High", "Medium", "Low"]
+    priority: Literal["P1", "P2", "P3", "P4"]
+    component: str = Field(..., min_length=1)
+    confidence_score: float = Field(..., ge=0.0, le=1.0)
+    reasoning: str = Field(..., min_length=1)
 
 
 # -------------------------------------------------------------
@@ -67,6 +77,12 @@ class DuplicateAgentOutput(BaseModel):
     match_summary: str = ""
     potential_matches: List[DuplicateMatchItem] = []
     related_bug_ids: List[str] = []
+    source: Literal["llm", "rules"] = "rules"
+
+
+class DuplicateLLMOutput(BaseModel):
+    duplicate_status: Literal["Duplicate", "Related Issue", "New / Unmatched Issue"]
+    match_summary: str = Field(..., min_length=1)
 
 
 # -------------------------------------------------------------
@@ -93,6 +109,14 @@ class RootCauseAgentOutput(BaseModel):
     supporting_evidence: List[RootCauseEvidenceItem] = []
     root_cause_summary: str = ""  # backwards compatibility
     detailed_explanation: str = ""  # backwards compatibility
+    source: Literal["llm", "rules"] = "rules"
+
+
+class RootCauseLLMOutput(BaseModel):
+    primary_hypothesis: str = Field(..., min_length=1)
+    secondary_hypotheses: List[str] = []
+    agent_reasoning: str = Field(..., min_length=1)
+    confidence_score: float = Field(..., ge=0.0, le=1.0)
 
 
 # -------------------------------------------------------------
@@ -118,12 +142,20 @@ class TechnicalRecommendations(BaseModel):
 
 class RemediationAgentOutput(BaseModel):
     recommended_fixes: List[RemediationApproach] = []
-    suggested_patch_diff: str = ""
+    suggested_patch_diff: Optional[str] = None
+    is_template_patch: bool = False
+    patch_label: Optional[str] = None
     technical_recommendations: Optional[TechnicalRecommendations] = None
     step_by_step_mitigation: List[str] = []
     verification_testing_advice: str = ""
     confidence_score: float = 0.85
     evidence_status: Literal["Sufficient Evidence", "Insufficient Evidence", "Heuristic Guideline"] = "Sufficient Evidence"
     is_speculative: bool = False
+    source: Literal["llm", "rules"] = "rules"
+
+
+class RemediationLLMOutput(BaseModel):
+    patch_diff: str = Field(..., min_length=1)
+    code_modifications: List[str] = Field(..., min_length=1)
 
 

@@ -19,15 +19,35 @@ class RAGPipelineService:
         Synthesizes defect query string from title, description, and stack trace,
         then retrieves top-k historical defects with verified resolutions from ChromaDB.
         """
+        queries = []
         combined_query = f"{title}\n{description}\n{stack_trace[:300] if stack_trace else ''}".strip()
-        
-        similar_defects = self.vector_store.search_similar(
-            query_text=combined_query,
-            top_k=top_k,
-            repository=repository,
-            component=component
-        )
-        
+        if combined_query:
+            queries.append(combined_query)
+        overview_query = f"Title: {title}\nDescription: {description}".strip()
+        if title and overview_query != combined_query:
+            queries.append(overview_query)
+        if stack_trace and stack_trace.strip():
+            queries.append(f"Stack Trace:\n{stack_trace[:500].strip()}")
+
+        best_by_bug: Dict[str, Dict[str, Any]] = {}
+        for q in queries:
+            hits = self.vector_store.search_similar(
+                query_text=q,
+                top_k=top_k,
+                repository=repository,
+                component=component
+            )
+            for hit in hits:
+                bid = hit.get("bug_id", "")
+                if bid not in best_by_bug or hit.get("similarity_score", 0.0) > best_by_bug[bid].get("similarity_score", 0.0):
+                    best_by_bug[bid] = hit
+
+        similar_defects = sorted(
+            best_by_bug.values(),
+            key=lambda x: x.get("similarity_score", 0.0),
+            reverse=True,
+        )[:top_k]
+
         return similar_defects
 
     def format_rag_context_for_agent(self, similar_defects: List[Dict[str, Any]]) -> str:
