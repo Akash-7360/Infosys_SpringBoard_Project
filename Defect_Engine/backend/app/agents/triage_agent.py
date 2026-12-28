@@ -1,9 +1,9 @@
-import os
-import json
+import asyncio
 from datetime import datetime, timezone
 from typing import Dict, Any
 from app.agents.state import DefectAnalysisState
-from app.core.config import settings
+from app.core.llm import invoke_llm_structured
+from app.models.agent_state import TriageLLMOutput
 
 
 async def triage_agent_node(state: DefectAnalysisState) -> Dict[str, Any]:
@@ -80,42 +80,44 @@ async def triage_agent_node(state: DefectAnalysisState) -> Dict[str, Any]:
             component = "Core"
 
 
-    # Optional LLM refinement if OpenAI API Key is configured
-    if settings.OPENAI_API_KEY:
-        try:
-            from langchain_openai import ChatOpenAI
-            from langchain_core.prompts import PromptTemplate
-            llm = ChatOpenAI(model=settings.OPENAI_MODEL, api_key=settings.OPENAI_API_KEY, temperature=0.1)
-            prompt = PromptTemplate.from_template(
-                "You are an expert bug triage engineer.\n"
-                "Title: {title}\nDescription: {desc}\nException: {exc_type}\nMessage: {exc_msg}\n"
-                "Return JSON with exact keys: severity (Critical/High/Medium/Low), priority (P1/P2/P3/P4), component, confidence_score (0.0 to 1.0), reasoning."
-            )
-            chain = prompt | llm
-            res = chain.invoke({"title": title, "desc": desc, "exc_type": exc_type, "exc_msg": exc_msg})
-            data = json.loads(res.content)
-            severity = data.get("severity", severity)
-            priority = data.get("priority", priority)
-            component = data.get("component", component)
-            confidence_score = float(data.get("confidence_score", confidence_score))
-            reasoning = data.get("reasoning", reasoning)
-        except Exception:
-            pass # Fall back to rule engine result
+    # Optional LLM refinement if OpenAI-compatible API Key is configured
+    source = "rules"
+    llm_res = await asyncio.to_thread(
+        invoke_llm_structured,
+        (
+            "You are an expert bug triage engineer.\n"
+            "Title: {title}\nDescription: {desc}\nException: {exc_type}\nMessage: {exc_msg}\n"
+            "Return JSON with exact keys: severity (Critical/High/Medium/Low), priority (P1/P2/P3/P4), "
+            "component, confidence_score (0.0 to 1.0), reasoning."
+        ),
+        {"title": title, "desc": desc, "exc_type": exc_type, "exc_msg": exc_msg},
+        TriageLLMOutput,
+    )
+    if llm_res is not None:
+        severity = llm_res.severity
+        priority = llm_res.priority
+        component = llm_res.component
+        confidence_score = llm_res.confidence_score
+        reasoning = llm_res.reasoning
+        source = "llm"
 
     triage_output = {
         "severity": severity,
         "priority": priority,
         "component": component,
         "confidence_score": round(confidence_score, 2),
-        "triage_reasoning": reasoning
+        "triage_reasoning": reasoning,
+        "source": source,
     }
 
     step_log = {
         "agent": "TriageAgent",
+        "status": "completed",
+        "source": source,
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "summary": (
             f"Triaged defect: Severity = {severity}, Priority = {priority}, "
-            f"Component = {component}, Confidence = {int(confidence_score * 100)}%."
+            f"Component = {component}, Confidence = {int(confidence_score * 100)}% ({source})."
         )
     }
 

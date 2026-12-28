@@ -288,28 +288,30 @@ async def generate_defect_pattern_analytics(db: AsyncSession) -> SystemicPattern
             "is_submitted": True
         })
 
-    # If submitted bugs are fewer than 5, blend in baseline reference records to yield high-value pattern insights
-    if total_db_bugs < 5:
-        for ref in BASELINE_REFERENCE_DEFECTS:
-            active_defects.append({
-                "bug_id": ref["bug_id"],
-                "title": ref["title"],
-                "repository": ref["repository"],
-                "component": ref["component"],
-                "severity": ref["severity"],
-                "priority": ref["priority"],
-                "is_duplicate": False,
-                "exception_type": ref["exception_type"],
-                "failure_target": ref["failure_target"],
-                "target_type": ref["target_type"],
-                "failure_mechanism": ref["failure_mechanism"],
-                "theme": ref["theme"],
-                "is_submitted": False
-            })
+    # Compute analytics strictly from user-submitted defects (never mixed with baseline reference data)
+    baseline_summary = {
+        "total_reference_defects": len(BASELINE_REFERENCE_DEFECTS),
+        "repositories": sorted(list({r["repository"] for r in BASELINE_REFERENCE_DEFECTS})),
+        "components": sorted(list({r["component"] for r in BASELINE_REFERENCE_DEFECTS})),
+    }
+
+    if total_db_bugs == 0:
+        return SystemicPatternAnalytics(
+            total_bugs_analyzed=0,
+            total_resolved_bugs=0,
+            duplicate_rate_percentage=0.0,
+            systemic_health_score=100.0,
+            health_grade="A",
+            summary_insight="No user-submitted defects yet. Submit a defect to generate systemic pattern insights.",
+            component_frequencies=[],
+            recurring_themes=[],
+            systemic_hotspots=[],
+            architectural_recommendations=[],
+            is_user_data_only=True,
+            baseline_reference_summary=baseline_summary,
+        )
 
     total_analyzed = len(active_defects)
-    if total_analyzed == 0:
-        total_analyzed = 1  # prevent div by zero
 
     # 2. Component Frequency & Risk Calculation
     comp_map: Dict[str, Dict[str, Any]] = {}
@@ -494,5 +496,7 @@ async def generate_defect_pattern_analytics(db: AsyncSession) -> SystemicPattern
         component_frequencies=component_frequencies,
         recurring_themes=recurring_themes,
         systemic_hotspots=systemic_hotspots,
-        architectural_recommendations=recommendations
+        architectural_recommendations=recommendations,
+        is_user_data_only=True,
+        baseline_reference_summary=baseline_summary,
     )

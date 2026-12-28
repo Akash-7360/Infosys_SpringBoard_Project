@@ -1,8 +1,11 @@
+import asyncio
+import json
 from datetime import datetime, timezone
 from typing import Dict, Any, List
 from app.agents.state import DefectAnalysisState
 from app.services.rag_pipeline import rag_pipeline_service
-from app.core.config import settings
+from app.core.llm import invoke_llm_structured
+from app.models.agent_state import DuplicateLLMOutput
 
 DUPLICATE_SIMILARITY_THRESHOLD = 0.88
 RELATED_SIMILARITY_THRESHOLD = 0.75
@@ -62,8 +65,9 @@ async def duplicate_agent_node(state: DefectAnalysisState) -> Dict[str, Any]:
     parsed_log = state.get("parsed_log", {})
     exc_type = parsed_log.get("exception_type", "")
 
-    # 1. Retrieve top matching historical defect records
-    similar_bugs = rag_pipeline_service.retrieve_similar_defects(
+    # 1. Retrieve top matching historical defect records (off event loop)
+    similar_bugs = await asyncio.to_thread(
+        rag_pipeline_service.retrieve_similar_defects,
         title=title,
         description=desc,
         stack_trace=trace,
@@ -149,32 +153,28 @@ async def duplicate_agent_node(state: DefectAnalysisState) -> Dict[str, Any]:
         )
 
     # 4. Optional LLM Refinement if API key is configured
-    if settings.OPENAI_API_KEY and potential_matches:
-        try:
-            import json
-            from langchain_openai import ChatOpenAI
-            from langchain_core.prompts import PromptTemplate
-            llm = ChatOpenAI(model=settings.OPENAI_MODEL, api_key=settings.OPENAI_API_KEY, temperature=0.1)
-            prompt = PromptTemplate.from_template(
+    source = "rules"
+    if potential_matches:
+        llm_res = await asyncio.to_thread(
+            invoke_llm_structured,
+            (
                 "You are an expert bug duplicate detection agent.\n"
                 "New Defect: {title} | Exception: {exc_type}\n"
                 "Top Matches: {matches}\n"
                 "Return JSON with keys: duplicate_status (Duplicate / Related Issue / New / Unmatched Issue), match_summary."
-            )
-            chain = prompt | llm
-            res = chain.invoke({
+            ),
+            {
                 "title": title,
                 "exc_type": exc_type,
                 "matches": json.dumps(potential_matches[:3])
-            })
-            data = json.loads(res.content)
-            if data.get("duplicate_status"):
-                duplicate_status = data["duplicate_status"]
-                is_dup = duplicate_status == "Duplicate"
-            if data.get("match_summary"):
-                match_summary = data["match_summary"]
-        except Exception:
-            pass
+            },
+            DuplicateLLMOutput,
+        )
+        if llm_res is not None:
+            duplicate_status = llm_res.duplicate_status
+            is_dup = duplicate_status == "Duplicate"
+            match_summary = llm_res.match_summary
+            source = "llm"
 
     dup_info = {
         "duplicate_status": duplicate_status,
@@ -184,14 +184,17 @@ async def duplicate_agent_node(state: DefectAnalysisState) -> Dict[str, Any]:
         "match_summary": match_summary,
         "potential_matches": potential_matches,
         "related_bug_ids": related_bug_ids,
-        "related_bugs": similar_bugs  # backwards compatibility
+        "related_bugs": similar_bugs,  # backwards compatibility
+        "source": source,
     }
 
     step_log = {
         "agent": "DuplicateAgent",
+        "status": "completed",
+        "source": source,
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "summary": (
-            f"Duplicate Detection: Status='{duplicate_status}' (Highest Match: {int(max_score * 100)}%). "
+            f"Duplicate Detection: Status='{duplicate_status}' (Highest Match: {int(max_score * 100)}%, {source}). "
             f"{'Flagged as duplicate of ' + str(dup_id) if is_dup else 'Surfaced ' + str(len(potential_matches)) + ' candidate defect(s)'}."
         )
     }

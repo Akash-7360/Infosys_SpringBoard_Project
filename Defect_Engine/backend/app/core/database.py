@@ -83,6 +83,7 @@ async def init_db() -> None:
                 columns = [row[1] for row in cursor.fetchall()]
                 
                 sqlite_columns = [
+                    ("triage_json", "TEXT"),
                     ("root_cause_json", "TEXT"),
                     ("duplicate_json", "TEXT"),
                     ("remediation_json", "TEXT"),
@@ -102,6 +103,7 @@ async def init_db() -> None:
                 pass
         elif dialect_name in ["postgresql", "postgres"]:
             pg_columns = [
+                ("triage_json", "TEXT"),
                 ("root_cause_json", "TEXT"),
                 ("duplicate_json", "TEXT"),
                 ("remediation_json", "TEXT"),

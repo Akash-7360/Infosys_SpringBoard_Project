@@ -165,9 +165,9 @@ class VectorStoreService:
                 meta = metadatas[i] if i < len(metadatas) else {}
                 bug_id = meta.get("bug_id", "UNKNOWN")
                 
-                # Cosine distance conversion to similarity percentage [0..1]
-                dist = distances[i] if i < len(distances) else 0.5
-                similarity_score = max(0.0, min(1.0, 1.0 - (dist / 2.0)))
+                # True cosine similarity for hnsw:space="cosine" where distance = 1 - cos(theta)
+                dist = float(distances[i]) if i < len(distances) else 1.0
+                similarity_score = max(0.0, min(1.0, 1.0 - dist))
 
                 if bug_id not in seen_bugs:
                     seen_bugs.add(bug_id)

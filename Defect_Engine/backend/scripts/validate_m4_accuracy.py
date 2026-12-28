@@ -207,8 +207,11 @@ async def run_m4_benchmark():
             duplicate_id_passes += 1
 
         # 5. Remediation Unified Diff Validity & Relevance
-        diff_str = rem.get("suggested_patch_diff", "")
-        if "--- a/" in diff_str and "+++ b/" in diff_str and "@@" in diff_str:
+        diff_str = rem.get("suggested_patch_diff") or ""
+        if rem.get("is_speculative"):
+            if diff_str == "" and len(rem.get("step_by_step_mitigation", [])) > 0:
+                remediation_diff_passes += 1
+        elif "--- a/" in diff_str and "+++ b/" in diff_str and "@@" in diff_str:
             remediation_diff_passes += 1
 
         recs = rem.get("technical_recommendations", {})

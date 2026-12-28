@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime, timezone
 from typing import Dict, Any
 from app.agents.state import DefectAnalysisState
@@ -13,8 +14,9 @@ async def log_analysis_agent_node(state: DefectAnalysisState) -> Dict[str, Any]:
     raw_log = state.get("raw_log_content", "")
     raw_trace = state.get("raw_stack_trace", "")
     
-    parsed = parse_and_sanitize_logs(raw_log, raw_trace)
+    parsed = await asyncio.to_thread(parse_and_sanitize_logs, raw_log, raw_trace)
     parsed_dict = parsed.model_dump()
+    parsed_dict["source"] = "rules"
 
     failure_loc = "Unknown Location"
     if parsed.failure_point:
@@ -23,6 +25,8 @@ async def log_analysis_agent_node(state: DefectAnalysisState) -> Dict[str, Any]:
 
     step_log = {
         "agent": "LogAnalysisAgent",
+        "status": "completed",
+        "source": "rules",
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "summary": (
             f"Extracted '{parsed.exception_type}' ({parsed.log_format} format). "
