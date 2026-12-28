@@ -9,6 +9,8 @@ import {
   SystemicPatternAnalytics,
 } from '@/lib/api';
 
+const RING_CIRCUMFERENCE = 2 * Math.PI * 76; // ~477.52
+
 export default function InsightsPage() {
   const [analytics, setAnalytics] = useState<SystemicPatternAnalytics | null>(null);
   const [kbStats, setKbStats] = useState<KnowledgeBaseStatsResponse | null>(null);
@@ -38,185 +40,191 @@ export default function InsightsPage() {
 
   if (loading) {
     return (
-      <div className="rounded-lg border border-border bg-surface p-8 text-center text-sm text-muted">
-        Loading systemic insights…
-      </div>
+      <main className="max-w-[960px] mx-auto px-4 sm:px-6 py-8">
+        <div className="rounded-[14px] border border-border bg-surface p-8 text-center text-sm text-muted">
+          Loading systemic insights…
+        </div>
+      </main>
     );
   }
 
   if (error) {
     return (
-      <div
-        role="alert"
-        style={{
-          backgroundColor: 'var(--status-error-bg)',
-          color: 'var(--status-error-text)',
-          borderColor: 'var(--status-error-border)',
-        }}
-        className="rounded-lg border p-4 flex items-center justify-between gap-4 text-sm"
-      >
-        <span>{error}</span>
-        <button
-          type="button"
-          onClick={loadData}
-          className="px-3 py-1.5 rounded-md border border-current text-xs font-medium shrink-0 hover:opacity-80"
+      <main className="max-w-[960px] mx-auto px-4 sm:px-6 py-8">
+        <div
+          role="alert"
+          style={{
+            backgroundColor: 'var(--status-error-bg)',
+            color: 'var(--status-error-text)',
+            borderColor: 'var(--status-error-border)',
+          }}
+          className="rounded-[14px] border p-4 flex items-center justify-between gap-4 text-sm"
         >
-          Retry
-        </button>
-      </div>
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={loadData}
+            className="min-h-[44px] px-4 rounded-[10px] border border-current text-xs font-semibold shrink-0 hover:opacity-80"
+          >
+            Retry
+          </button>
+        </div>
+      </main>
     );
   }
 
   if (!analytics || analytics.total_bugs_analyzed === 0) {
     return (
-      <div className="space-y-6">
-        <div className="rounded-lg border border-border bg-surface p-8 text-center space-y-2">
-          <h1 className="text-lg font-semibold text-text">No user defects analyzed yet</h1>
+      <main className="dm-rise max-w-[960px] mx-auto px-4 sm:px-6 py-8 flex flex-col gap-5">
+        <h1 className="font-heading font-bold text-[30px] text-text">Insights</h1>
+        <div className="card-glow rounded-[14px] border border-border bg-surface p-8 text-center space-y-1.5">
+          <p className="text-base font-medium text-text">No user defects analyzed yet</p>
           <p className="text-sm text-muted">
-            Submit defects in Triage to build systemic health, component risk, and recurring theme insights from your own data.
+            Submit defects in Triage to build systemic health, component risk, and recommendations from your own data.
           </p>
         </div>
-
         {kbStats && (
-          <section className="rounded-lg border border-border bg-surface p-4 text-xs text-muted flex flex-wrap items-center justify-between gap-3">
-            <span>
-              Knowledge Base: <strong className="text-text">{kbStats.total_documents}</strong> defects ({kbStats.total_chunks} chunks)
-            </span>
-            <span>
-              Baseline: {kbStats.baseline_defects_count} • User-resolved: {kbStats.user_resolved_defects_count}
-            </span>
-          </section>
+          <p className="text-muted text-xs">
+            Knowledge base: {kbStats.total_documents} defects ({kbStats.total_chunks} chunks) ·{' '}
+            your {kbStats.user_resolved_defects_count} resolved bug(s) are counted separately from {kbStats.baseline_defects_count} baseline records.
+          </p>
         )}
-      </div>
+      </main>
     );
   }
 
+  const score = Math.max(0, Math.min(100, analytics.systemic_health_score));
+  const dashFilled = (score / 100) * RING_CIRCUMFERENCE;
+  const maxCompCount = Math.max(1, ...analytics.component_frequencies.map((c) => c.count));
+
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-xl font-semibold text-text">Systemic insights</h1>
-        <p className="text-sm text-muted mt-1">
-          Computed from your {analytics.total_bugs_analyzed} submitted defect(s), separate from baseline reference records.
-        </p>
+    <main className="dm-rise max-w-[960px] mx-auto px-4 sm:px-6 py-8 flex flex-col gap-5">
+      <h1 className="font-heading font-bold text-[30px] text-text">Insights</h1>
+
+      {/* Circular Health Score + Component Risk Bars */}
+      <div className="flex flex-wrap gap-5">
+        <section className="card-glow flex-[1_1_260px] bg-surface border border-border rounded-[14px] p-6 flex flex-col items-center justify-center">
+          <svg
+            width="180"
+            height="180"
+            viewBox="0 0 180 180"
+            role="img"
+            aria-label={`Health score ${score} out of 100, grade ${analytics.health_grade}`}
+            style={{ filter: 'drop-shadow(0 0 14px var(--glow))' }}
+          >
+            <defs>
+              <linearGradient id="hg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stopColor="var(--accent)" />
+                <stop offset="1" stopColor="var(--a2)" />
+              </linearGradient>
+            </defs>
+            <circle
+              cx="90"
+              cy="90"
+              r="76"
+              fill="none"
+              stroke="var(--surface-subtle)"
+              strokeWidth="14"
+            />
+            <circle
+              cx="90"
+              cy="90"
+              r="76"
+              fill="none"
+              stroke="url(#hg)"
+              strokeWidth="14"
+              strokeLinecap="round"
+              strokeDasharray={`${dashFilled.toFixed(1)} ${RING_CIRCUMFERENCE.toFixed(1)}`}
+              transform="rotate(-90 90 90)"
+            />
+            <text
+              x="90"
+              y="102"
+              textAnchor="middle"
+              fontSize="44"
+              fontWeight="700"
+              fill="var(--text)"
+              className="font-heading"
+            >
+              {Math.round(score)}
+            </text>
+          </svg>
+          <strong className="text-[18px] font-heading mt-2 text-text">
+            Grade {analytics.health_grade}
+          </strong>
+          <span className="text-muted text-sm">Systemic health</span>
+        </section>
+
+        <section className="card-glow flex-[2_1_420px] bg-surface border border-border rounded-[14px] p-6">
+          <h2 className="text-base font-semibold text-text mb-4">Component risk</h2>
+          <div className="space-y-4">
+            {analytics.component_frequencies.map((comp) => {
+              const widthPct = Math.max(8, Math.round((comp.count / maxCompCount) * 100));
+              return (
+                <div key={comp.component} className="flex items-center gap-3">
+                  <span className="w-[130px] text-sm text-text truncate shrink-0">
+                    {comp.component}
+                  </span>
+                  <span className="flex-1 h-2.5 rounded-full bg-surface-subtle overflow-hidden">
+                    <span
+                      className="grad-bar block h-2.5 rounded-full"
+                      style={{ width: `${widthPct}%` }}
+                    />
+                  </span>
+                  <strong className="w-7 text-right font-mono text-sm text-text shrink-0">
+                    {comp.count}
+                  </strong>
+                </div>
+              );
+            })}
+          </div>
+        </section>
       </div>
 
-      {/* 1. Health Score & Grade First */}
-      <section className="rounded-lg border border-border bg-surface p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <p className="text-xs font-medium uppercase tracking-wider text-muted">
-              Systemic Health Score
-            </p>
-            <div className="flex items-baseline gap-3">
-              <span className="text-3xl font-bold text-text">
-                {analytics.systemic_health_score}
-                <span className="text-base font-normal text-muted">/100</span>
-              </span>
-              <span className="px-2.5 py-0.5 rounded border border-border bg-surface-subtle text-sm font-semibold text-text">
-                Grade {analytics.health_grade}
-              </span>
-            </div>
-            <p className="text-sm text-muted pt-1">{analytics.summary_insight}</p>
-          </div>
-
-          <div className="grid grid-cols-3 gap-4 shrink-0 text-center border-t sm:border-t-0 sm:border-l border-border pt-4 sm:pt-0 sm:pl-6">
-            <div>
-              <p className="text-lg font-semibold text-text">{analytics.total_bugs_analyzed}</p>
-              <p className="text-xs text-muted">Submitted</p>
-            </div>
-            <div>
-              <p className="text-lg font-semibold text-text">{analytics.total_resolved_bugs}</p>
-              <p className="text-xs text-muted">Resolved</p>
-            </div>
-            <div>
-              <p className="text-lg font-semibold text-text">{analytics.duplicate_rate_percentage}%</p>
-              <p className="text-xs text-muted">Duplicates</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 2. Component Risk */}
-      <section className="space-y-3">
-        <h2 className="text-base font-semibold text-text">Component risk</h2>
-        <div className="rounded-lg border border-border bg-surface divide-y divide-border">
-          {analytics.component_frequencies.map((comp) => (
-            <div
-              key={comp.component}
-              className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-            >
-              <div>
-                <p className="text-sm font-medium text-text">{comp.component}</p>
-                <p className="text-xs text-muted">
-                  {comp.count} defect(s) ({comp.percentage}%) • Critical: {comp.critical_count}, High: {comp.high_count}, Medium: {comp.medium_count}, Low: {comp.low_count}
-                </p>
-              </div>
-              <span className="text-xs font-mono px-2.5 py-1 rounded border border-border bg-surface-subtle text-text self-start sm:self-center">
-                {comp.risk_level} ({comp.risk_score})
-              </span>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* 3. Recurring Themes */}
+      {/* Recurring Themes */}
       {analytics.recurring_themes.length > 0 && (
-        <section className="space-y-3">
+        <section className="card-glow bg-surface border border-border rounded-[14px] p-6 space-y-3">
           <h2 className="text-base font-semibold text-text">Recurring themes</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {analytics.recurring_themes.map((theme) => (
+            {analytics.recurring_themes.map((t) => (
               <div
-                key={theme.theme_id}
-                className="rounded-lg border border-border bg-surface p-4 space-y-2"
+                key={t.theme_id}
+                className="rounded-[10px] border border-border bg-bg p-4 space-y-1.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-text">{theme.theme_name}</h3>
-                  <span className="text-xs font-mono text-muted">
-                    {theme.count} ({theme.percentage}%)
+                  <strong className="text-sm text-text">{t.theme_name}</strong>
+                  <span className="font-mono text-xs text-muted">
+                    {t.count} ({t.percentage}%)
                   </span>
                 </div>
-                <p className="text-xs text-muted">{theme.description}</p>
-                <p className="text-xs font-mono text-muted">
-                  Mechanism: {theme.representative_failure_mechanism}
-                </p>
+                <p className="text-xs text-muted">{t.description}</p>
               </div>
             ))}
           </div>
         </section>
       )}
 
-      {/* 4. Architectural Recommendations */}
+      {/* Recommendations */}
       {analytics.architectural_recommendations.length > 0 && (
-        <section className="space-y-3">
+        <section className="card-glow bg-surface border border-border rounded-[14px] p-6 space-y-2">
           <h2 className="text-base font-semibold text-text">Recommendations</h2>
-          <div className="rounded-lg border border-border bg-surface divide-y divide-border">
-            {analytics.architectural_recommendations.map((rec, idx) => (
-              <div key={idx} className="p-4 space-y-1">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-medium text-text">{rec.theme}</p>
-                  <span className="text-xs font-mono px-2 py-0.5 rounded border border-border bg-surface-subtle text-muted">
-                    {rec.priority}
-                  </span>
-                </div>
-                <p className="text-sm text-muted">{rec.actionable_recommendation}</p>
-                <p className="text-xs text-muted">Targets: {rec.target_components}</p>
-              </div>
+          <div className="space-y-2">
+            {analytics.architectural_recommendations.map((rec, i) => (
+              <p key={i} className="text-sm text-text">
+                {rec.actionable_recommendation}
+              </p>
             ))}
           </div>
         </section>
       )}
 
-      {/* 5. Knowledge Base Stats (small section at the bottom) */}
+      {/* Quiet Knowledge Base Stats Footer */}
       {kbStats && (
-        <section className="rounded-lg border border-border bg-surface p-4 text-xs text-muted flex flex-wrap items-center justify-between gap-3">
-          <span>
-            Knowledge Base: <strong className="text-text">{kbStats.total_documents}</strong> indexed defects ({kbStats.total_chunks} vector chunks)
-          </span>
-          <span>
-            Baseline reference: {kbStats.baseline_defects_count} • User-resolved: {kbStats.user_resolved_defects_count}
-          </span>
-        </section>
+        <p className="text-muted text-xs">
+          Knowledge base: {kbStats.total_documents} defects ({kbStats.total_chunks} chunks) ·{' '}
+          your {kbStats.user_resolved_defects_count} resolved bug(s) are counted separately from {kbStats.baseline_defects_count} baseline records.
+        </p>
       )}
-    </div>
+    </main>
   );
 }

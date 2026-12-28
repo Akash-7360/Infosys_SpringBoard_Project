@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, FileText, Upload, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, FileText, X } from 'lucide-react';
 
 export interface DefectPreset {
   id: string;
@@ -17,7 +17,7 @@ export interface DefectPreset {
 export const PRESET_SAMPLE_CRASHES: DefectPreset[] = [
   {
     id: 'kafka',
-    label: 'Kafka OOM Buffer (Java)',
+    label: 'Kafka OOM buffer',
     title: 'NullPointerException in RecordAccumulator drain during high memory pressure batch flush',
     description:
       'Producer application crashed under heavy load when batch size exceeded buffer memory threshold. The drain loop attempted to reference a recycled ProducerBatch.',
@@ -32,7 +32,7 @@ export const PRESET_SAMPLE_CRASHES: DefectPreset[] = [
   },
   {
     id: 'gecko',
-    label: 'Gecko Segfault (C++)',
+    label: 'Gecko segfault',
     title: 'Access violation SIGSEGV in nsCSSFrameConstructor::ConstructFrame layout tree',
     description:
       'Firefox rendering engine crashed with access violation while reconstructing frame tree for dynamic nested CSS flexbox layout.',
@@ -47,7 +47,7 @@ export const PRESET_SAMPLE_CRASHES: DefectPreset[] = [
   },
   {
     id: 'asyncio',
-    label: 'AsyncIO Deadlock (Python)',
+    label: 'AsyncIO deadlock',
     title: 'TimeoutError and connection deadlock in async database pool acquire',
     description:
       'FastAPI microservice hung during peak traffic spike due to unreleased connection semaphore in SQLAlchemy async pool under high concurrent queries.',
@@ -66,7 +66,7 @@ export const PRESET_SAMPLE_CRASHES: DefectPreset[] = [
   },
   {
     id: 'go',
-    label: 'Go Channel Panic (Go)',
+    label: 'Go channel panic',
     title: 'panic: send on closed channel in message distributor worker',
     description:
       'Go high-throughput telemetry agent panicked when upstream broadcaster closed the response channel while consumer workers were still writing diagnostics.',
@@ -85,7 +85,7 @@ export const PRESET_SAMPLE_CRASHES: DefectPreset[] = [
   },
   {
     id: 'cassandra',
-    label: 'SSTable Checksum (Java)',
+    label: 'SSTable checksum',
     title: 'CorruptSSTableException when reading compressed SSTable chunk index',
     description:
       'Node failed to complete compaction due to CRC32 checksum mismatch in CompressedRandomAccessReader while decompressing chunk 42.',
@@ -120,6 +120,14 @@ interface BugSubmissionFormProps {
   onRetry?: () => void;
 }
 
+const PIPELINE_PILLS = [
+  '01 logs',
+  '02 triage',
+  '03 duplicates',
+  '04 cause',
+  '05 fix',
+];
+
 export const BugSubmissionForm: React.FC<BugSubmissionFormProps> = ({
   values,
   onChange,
@@ -148,15 +156,11 @@ export const BugSubmissionForm: React.FC<BugSubmissionFormProps> = ({
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  const handleFile = (file: File | null) => {
-    onChange({ ...values, file });
-  };
-
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
     const dropped = e.dataTransfer.files?.[0] || null;
-    if (dropped) handleFile(dropped);
+    if (dropped) onChange({ ...values, file: dropped });
   };
 
   const handleFormSubmit = (e: React.FormEvent) => {
@@ -165,114 +169,88 @@ export const BugSubmissionForm: React.FC<BugSubmissionFormProps> = ({
   };
 
   return (
-    <form
-      onSubmit={handleFormSubmit}
-      className="max-w-2xl mx-auto rounded-lg border border-border bg-surface p-6 space-y-5"
-    >
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-semibold text-text">Submit a defect</h1>
-          <p className="text-sm text-muted mt-0.5">
-            Paste a stack trace or upload a crash log for multi-agent triage and diagnosis.
-          </p>
-        </div>
+    <main className="dm-rise max-w-[760px] mx-auto px-4 sm:px-6 py-10 sm:py-12 flex flex-col gap-6">
+      {/* Hero */}
+      <div className="text-center space-y-3">
+        <h1 className="font-heading font-bold text-[clamp(38px,7vw,68px)] leading-[1.04] tracking-[-0.035em] text-text">
+          Paste the crash.
+          <br />
+          <span className="grad-text">Get the cause.</span>
+        </h1>
+        <p className="text-muted text-base">
+          Five agents read your log, rank it, check for duplicates and suggest a fix.
+        </p>
+      </div>
 
-        <div className="shrink-0">
-          <label htmlFor="sample-select" className="sr-only">
-            Try a sample
-          </label>
-          <select
-            id="sample-select"
-            value=""
-            onChange={handleSampleChange}
-            className="w-full sm:w-auto px-3 py-1.5 rounded-md border border-border bg-surface-subtle text-sm text-text hover:border-muted transition-colors duration-150"
+      {/* 5-step pipeline preview */}
+      <div
+        aria-hidden="true"
+        className="flex flex-wrap justify-center items-center gap-2 font-mono text-xs text-muted"
+      >
+        {PIPELINE_PILLS.map((pill, idx) => (
+          <React.Fragment key={pill}>
+            <span className="px-3 py-1 border border-border rounded-full bg-surface">
+              {pill}
+            </span>
+            {idx < PIPELINE_PILLS.length - 1 && (
+              <span className="text-a2">→</span>
+            )}
+          </React.Fragment>
+        ))}
+      </div>
+
+      {/* Triage Card */}
+      <form
+        onSubmit={handleFormSubmit}
+        className="card-glow bg-surface border border-border rounded-[18px] p-5 sm:p-6 flex flex-col gap-4"
+      >
+        {errorMsg && (
+          <div
+            role="alert"
+            style={{
+              backgroundColor: 'var(--status-error-bg)',
+              color: 'var(--status-error-text)',
+              borderColor: 'var(--status-error-border)',
+            }}
+            className="rounded-[10px] border px-4 py-3 text-sm flex items-center justify-between gap-3"
           >
-            <option value="" disabled>
-              Try a sample…
-            </option>
-            {PRESET_SAMPLE_CRASHES.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+            <span>{errorMsg}</span>
+            {onRetry && (
+              <button
+                type="button"
+                onClick={onRetry}
+                className="min-h-[36px] px-3 rounded-[10px] border border-current text-xs font-semibold shrink-0 hover:opacity-80"
+              >
+                Retry
+              </button>
+            )}
+          </div>
+        )}
 
-      {errorMsg && (
-        <div
-          role="alert"
-          style={{
-            backgroundColor: 'var(--status-error-bg)',
-            color: 'var(--status-error-text)',
-            borderColor: 'var(--status-error-border)',
-          }}
-          className="rounded-md border px-4 py-3 text-sm flex items-center justify-between gap-3"
-        >
-          <span>{errorMsg}</span>
-          {onRetry && (
-            <button
-              type="button"
-              onClick={onRetry}
-              className="px-2.5 py-1 rounded border border-current text-xs font-medium shrink-0 hover:opacity-80"
-            >
-              Retry
-            </button>
-          )}
-        </div>
-      )}
-
-      <div className="space-y-1.5">
-        <label htmlFor="defect-title" className="block text-sm font-medium text-text">
-          Title <span className="text-muted font-normal">(required)</span>
-        </label>
-        <input
-          id="defect-title"
-          type="text"
-          required
-          value={values.title}
-          onChange={(e) => onChange({ ...values, title: e.target.value })}
-          placeholder="e.g., NullPointerException in RecordAccumulator during batch flush"
-          className="w-full px-3 py-2 rounded-md border border-border bg-bg text-sm text-text placeholder:text-muted transition-colors duration-150"
-        />
-      </div>
-
-      <div className="space-y-1.5">
-        <label htmlFor="defect-description" className="block text-sm font-medium text-text">
-          Description
-        </label>
-        <textarea
-          id="defect-description"
-          rows={3}
-          value={values.description}
-          onChange={(e) => onChange({ ...values, description: e.target.value })}
-          placeholder="What happened, trigger conditions, or observed impact..."
-          className="w-full px-3 py-2 rounded-md border border-border bg-bg text-sm text-text placeholder:text-muted transition-colors duration-150"
-        />
-      </div>
-
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <label htmlFor="defect-log" className="block text-sm font-medium text-text">
-            Stack trace or log
-          </label>
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:underline"
-          >
-            <Upload className="w-3.5 h-3.5" />
-            Upload .log, .txt, or .json
-          </button>
+        <label className="flex flex-col gap-1.5 font-semibold text-text">
+          <span>Title</span>
           <input
-            ref={fileInputRef}
-            type="file"
-            accept=".log,.txt,.json"
-            onChange={(e) => handleFile(e.target.files?.[0] || null)}
-            className="hidden"
+            type="text"
+            required
+            value={values.title}
+            onChange={(e) => onChange({ ...values, title: e.target.value })}
+            placeholder="e.g., Kafka consumer crashes with OutOfMemoryError"
+            className="min-h-[44px] w-full rounded-[10px] border border-border bg-bg px-3.5 py-2.5 text-sm font-normal text-text placeholder:text-muted"
           />
-        </div>
+        </label>
 
+        <label className="flex flex-col gap-1.5 font-semibold text-text">
+          <span>Description</span>
+          <input
+            type="text"
+            value={values.description}
+            onChange={(e) => onChange({ ...values, description: e.target.value })}
+            placeholder="What were you doing when it failed?"
+            className="min-h-[44px] w-full rounded-[10px] border border-border bg-bg px-3.5 py-2.5 text-sm font-normal text-text placeholder:text-muted"
+          />
+        </label>
+
+        {/* Terminal-style log box */}
         <div
           onDragOver={(e) => {
             e.preventDefault();
@@ -280,21 +258,39 @@ export const BugSubmissionForm: React.FC<BugSubmissionFormProps> = ({
           }}
           onDragLeave={() => setIsDragging(false)}
           onDrop={handleDrop}
-          className={`rounded-md border transition-colors duration-150 ${
-            isDragging ? 'border-accent bg-surface-subtle' : 'border-border bg-bg'
+          className={`border rounded-[12px] overflow-hidden transition-colors duration-150 ${
+            isDragging ? 'border-accent' : 'border-border'
           }`}
         >
+          <div className="flex items-center justify-between gap-2 px-3.5 py-2 bg-surface-subtle font-mono text-xs text-muted">
+            <span>&gt;_ stack trace</span>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="hover:text-text transition-colors duration-150"
+            >
+              drop .log .txt .json
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".log,.txt,.json"
+              onChange={(e) => onChange({ ...values, file: e.target.files?.[0] || null })}
+              className="hidden"
+            />
+          </div>
+
           <textarea
-            id="defect-log"
-            rows={7}
+            aria-label="Log or stack trace"
+            rows={6}
             value={values.stackTrace}
             onChange={(e) => onChange({ ...values, stackTrace: e.target.value })}
-            placeholder="Paste stack trace or error log here, or drag and drop a .log / .txt / .json file..."
-            className="w-full px-3 py-2 bg-transparent font-mono text-xs text-text placeholder:text-muted focus:outline-none rounded-md"
+            placeholder="Paste here, or drop a .log, .txt or .json file"
+            className="w-full bg-bg px-3.5 py-3 font-mono text-xs text-text placeholder:text-muted border-0 rounded-none focus:outline-none"
           />
 
           {values.file && (
-            <div className="flex items-center justify-between gap-2 px-3 py-2 border-t border-border bg-surface-subtle text-xs">
+            <div className="flex items-center justify-between gap-2 px-3.5 py-2 border-t border-border bg-surface-subtle text-xs">
               <span className="inline-flex items-center gap-1.5 text-text truncate">
                 <FileText className="w-3.5 h-3.5 text-muted shrink-0" />
                 <span className="truncate">{values.file.name}</span>
@@ -306,91 +302,100 @@ export const BugSubmissionForm: React.FC<BugSubmissionFormProps> = ({
                 type="button"
                 aria-label="Remove attached file"
                 onClick={() => {
-                  handleFile(null);
+                  onChange({ ...values, file: null });
                   if (fileInputRef.current) fileInputRef.current.value = '';
                 }}
-                className="text-muted hover:text-text p-0.5 rounded"
+                className="text-muted hover:text-text p-1 rounded"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             </div>
           )}
         </div>
-      </div>
 
-      <div className="border-t border-border pt-4">
-        <button
-          type="button"
-          onClick={() => setShowOptional(!showOptional)}
-          aria-expanded={showOptional}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-text transition-colors duration-150"
-        >
-          {showOptional ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-          Optional details (repository, component, environment)
-        </button>
+        {/* Collapsible optional details */}
+        <div>
+          <button
+            type="button"
+            onClick={() => setShowOptional(!showOptional)}
+            aria-expanded={showOptional}
+            className="min-h-[44px] inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-text transition-colors duration-150"
+          >
+            {showOptional ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+            Optional details (repository, component, environment)
+          </button>
 
-        {showOptional && (
-          <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label htmlFor="defect-repo" className="block text-xs font-medium text-muted">
+          {showOptional && (
+            <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-3 pb-2">
+              <label className="flex flex-col gap-1 text-xs font-medium text-muted">
                 Repository
+                <input
+                  type="text"
+                  value={values.repository}
+                  onChange={(e) => onChange({ ...values, repository: e.target.value })}
+                  placeholder="Apache, Mozilla, Microservices"
+                  className="min-h-[44px] rounded-[10px] border border-border bg-bg px-3 py-2 text-sm text-text"
+                />
               </label>
-              <input
-                id="defect-repo"
-                type="text"
-                value={values.repository}
-                onChange={(e) => onChange({ ...values, repository: e.target.value })}
-                placeholder="e.g., Apache, Mozilla, Microservices"
-                className="w-full px-3 py-2 rounded-md border border-border bg-bg text-sm text-text"
-              />
-            </div>
 
-            <div className="space-y-1.5">
-              <label htmlFor="defect-component" className="block text-xs font-medium text-muted">
+              <label className="flex flex-col gap-1 text-xs font-medium text-muted">
                 Component
+                <select
+                  value={values.component}
+                  onChange={(e) => onChange({ ...values, component: e.target.value })}
+                  className="min-h-[44px] rounded-[10px] border border-border bg-bg px-3 py-2 text-sm text-text"
+                >
+                  <option value="General">Auto-detect (General)</option>
+                  <option value="Core">Core</option>
+                  <option value="Messaging/Queue">Messaging/Queue</option>
+                  <option value="Database/Storage">Database/Storage</option>
+                  <option value="Networking">Networking</option>
+                  <option value="Security/Auth">Security/Auth</option>
+                  <option value="Frontend/UI">Frontend/UI</option>
+                </select>
               </label>
-              <select
-                id="defect-component"
-                value={values.component}
-                onChange={(e) => onChange({ ...values, component: e.target.value })}
-                className="w-full px-3 py-2 rounded-md border border-border bg-bg text-sm text-text"
-              >
-                <option value="General">Auto-detect (General)</option>
-                <option value="Core">Core</option>
-                <option value="Messaging/Queue">Messaging/Queue</option>
-                <option value="Database/Storage">Database/Storage</option>
-                <option value="Networking">Networking</option>
-                <option value="Security/Auth">Security/Auth</option>
-                <option value="Frontend/UI">Frontend/UI</option>
-              </select>
-            </div>
 
-            <div className="sm:col-span-2 space-y-1.5">
-              <label htmlFor="defect-env" className="block text-xs font-medium text-muted">
+              <label className="sm:col-span-2 flex flex-col gap-1 text-xs font-medium text-muted">
                 Environment details
+                <input
+                  type="text"
+                  value={values.environmentDetails}
+                  onChange={(e) => onChange({ ...values, environmentDetails: e.target.value })}
+                  placeholder="Ubuntu 22.04, OpenJDK 17, Python 3.11"
+                  className="min-h-[44px] rounded-[10px] border border-border bg-bg px-3 py-2 text-sm text-text"
+                />
               </label>
-              <input
-                id="defect-env"
-                type="text"
-                value={values.environmentDetails}
-                onChange={(e) => onChange({ ...values, environmentDetails: e.target.value })}
-                placeholder="e.g., Ubuntu 22.04, OpenJDK 17, Python 3.11"
-                className="w-full px-3 py-2 rounded-md border border-border bg-bg text-sm text-text"
-              />
             </div>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
 
-      <div className="pt-2">
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="w-full py-2.5 px-4 rounded-md bg-accent hover:bg-accent-hover text-on-accent text-sm font-medium transition-colors duration-150 disabled:opacity-50"
-        >
-          {isSubmitting ? 'Analyzing…' : 'Analyze defect'}
-        </button>
-      </div>
-    </form>
+        {/* Bottom action row */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <select
+            aria-label="Try a sample"
+            value=""
+            onChange={handleSampleChange}
+            className="min-h-[44px] w-full sm:w-auto rounded-[10px] border border-border bg-bg px-3.5 py-2 text-sm text-text"
+          >
+            <option value="" disabled>
+              Try a sample…
+            </option>
+            {PRESET_SAMPLE_CRASHES.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="cta-btn min-h-[52px] w-full sm:w-auto px-8 rounded-[12px] text-base font-semibold disabled:opacity-50"
+          >
+            {isSubmitting ? 'Analyzing…' : 'Analyze defect'}
+          </button>
+        </div>
+      </form>
+    </main>
   );
 };

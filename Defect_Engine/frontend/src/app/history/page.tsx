@@ -2,15 +2,27 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import {
   BugSubmissionResponse,
   extractApiErrorMessage,
   getSubmissionsList,
 } from '@/lib/api';
-import { SeverityBadge } from '@/components/SeverityBadge';
 
 const PAGE_SIZE = 10;
+
+function getSeverityPillStyle(sev?: string | null): React.CSSProperties {
+  const s = (sev || 'Medium').toLowerCase();
+  if (s === 'critical') {
+    return { backgroundColor: 'var(--sev-critical-bg)', color: 'var(--sev-critical-text)' };
+  }
+  if (s === 'high') {
+    return { backgroundColor: 'var(--sev-high-bg)', color: 'var(--sev-high-text)' };
+  }
+  if (s === 'low') {
+    return { backgroundColor: 'var(--sev-low-bg)', color: 'var(--sev-low-text)' };
+  }
+  return { backgroundColor: 'var(--sev-medium-bg)', color: 'var(--sev-medium-text)' };
+}
 
 export default function HistoryPage() {
   const [items, setItems] = useState<BugSubmissionResponse[]>([]);
@@ -77,33 +89,25 @@ export default function HistoryPage() {
   }, [search, severityFilter, componentFilter, statusFilter]);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold text-text">Defect history</h1>
-        <p className="text-sm text-muted mt-1">
-          Search and filter analyzed defects. Select any row to open its report.
-        </p>
-      </div>
+    <main className="dm-rise max-w-[960px] mx-auto px-4 sm:px-6 py-8 flex flex-col gap-4">
+      <h1 className="font-heading font-bold text-[30px] text-text">History</h1>
 
       {/* Filters */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="relative">
-          <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="search"
-            aria-label="Search defects"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search ID, title, component…"
-            className="w-full pl-9 pr-3 py-2 rounded-md border border-border bg-surface text-sm text-text placeholder:text-muted"
-          />
-        </div>
+      <div className="flex flex-wrap gap-2.5">
+        <input
+          type="search"
+          aria-label="Search defects"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search defects"
+          className="min-h-[44px] flex-[1_1_240px] rounded-[10px] border border-border bg-bg px-3.5 py-2 text-sm text-text placeholder:text-muted"
+        />
 
         <select
-          aria-label="Filter by severity"
+          aria-label="Severity"
           value={severityFilter}
           onChange={(e) => setSeverityFilter(e.target.value)}
-          className="px-3 py-2 rounded-md border border-border bg-surface text-sm text-text"
+          className="min-h-[44px] w-full sm:w-auto rounded-[10px] border border-border bg-bg px-3.5 py-2 text-sm text-text"
         >
           <option value="ALL">All severities</option>
           <option value="Critical">Critical</option>
@@ -113,10 +117,10 @@ export default function HistoryPage() {
         </select>
 
         <select
-          aria-label="Filter by component"
+          aria-label="Component"
           value={componentFilter}
           onChange={(e) => setComponentFilter(e.target.value)}
-          className="px-3 py-2 rounded-md border border-border bg-surface text-sm text-text"
+          className="min-h-[44px] w-full sm:w-auto rounded-[10px] border border-border bg-bg px-3.5 py-2 text-sm text-text"
         >
           <option value="ALL">All components</option>
           {components.map((c) => (
@@ -127,20 +131,20 @@ export default function HistoryPage() {
         </select>
 
         <select
-          aria-label="Filter by status"
+          aria-label="Status"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="px-3 py-2 rounded-md border border-border bg-surface text-sm text-text"
+          className="min-h-[44px] w-full sm:w-auto rounded-[10px] border border-border bg-bg px-3.5 py-2 text-sm text-text"
         >
-          <option value="ALL">All statuses</option>
-          <option value="COMPLETED">Completed</option>
+          <option value="ALL">Any status</option>
+          <option value="COMPLETED">Open</option>
           <option value="RESOLVED">Resolved</option>
         </select>
       </div>
 
       {/* States */}
       {loading && (
-        <div className="rounded-lg border border-border bg-surface p-8 text-center text-sm text-muted">
+        <div className="rounded-[14px] border border-border bg-surface p-8 text-center text-sm text-muted">
           Loading defect history…
         </div>
       )}
@@ -153,13 +157,13 @@ export default function HistoryPage() {
             color: 'var(--status-error-text)',
             borderColor: 'var(--status-error-border)',
           }}
-          className="rounded-lg border p-4 flex items-center justify-between gap-4 text-sm"
+          className="rounded-[14px] border p-4 flex items-center justify-between gap-4 text-sm"
         >
           <span>{error}</span>
           <button
             type="button"
             onClick={loadHistory}
-            className="px-3 py-1.5 rounded-md border border-current text-xs font-medium shrink-0 hover:opacity-80"
+            className="min-h-[44px] px-4 rounded-[10px] border border-current text-xs font-semibold shrink-0 hover:opacity-80"
           >
             Retry
           </button>
@@ -167,7 +171,7 @@ export default function HistoryPage() {
       )}
 
       {!loading && !error && filtered.length === 0 && (
-        <div className="rounded-lg border border-border bg-surface p-8 text-center space-y-2">
+        <div className="rounded-[14px] border border-border bg-surface p-8 text-center space-y-1.5">
           <p className="text-sm font-medium text-text">
             {items.length === 0 ? 'No defects analyzed yet.' : 'No defects match your filters.'}
           </p>
@@ -180,58 +184,39 @@ export default function HistoryPage() {
       )}
 
       {!loading && !error && pageItems.length > 0 && (
-        <div className="rounded-lg border border-border bg-surface overflow-hidden">
-          <ul className="divide-y divide-border">
-            {pageItems.map((bug) => (
-              <li key={bug.id}>
+        <div className="bg-surface border border-border rounded-[14px] overflow-hidden">
+          <div className="divide-y divide-border">
+            {pageItems.map((bug) => {
+              const sevLabel = bug.severity || 'Medium';
+              const statusLabel = bug.status === 'RESOLVED' ? 'Resolved' : 'Open';
+              return (
                 <Link
+                  key={bug.id}
                   href={`/reports/${encodeURIComponent(bug.id)}`}
-                  className="block px-4 py-3.5 hover:bg-surface-subtle transition-colors duration-150"
+                  className="flex flex-wrap gap-3 sm:gap-4 items-center w-full text-left px-5 py-4 hover:bg-surface-subtle transition-colors duration-150"
                 >
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-muted mb-1">
-                        <span className="font-mono">{bug.id}</span>
-                        <span>•</span>
-                        <span>{bug.component || 'General'}</span>
-                        <span>•</span>
-                        <span>{new Date(bug.created_at).toLocaleDateString()}</span>
-                      </div>
-                      <p className="text-sm font-medium text-text truncate">{bug.title}</p>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <SeverityBadge severity={bug.severity} />
-                      <span className="text-xs font-mono px-2 py-0.5 rounded border border-border bg-surface-subtle text-muted">
-                        {bug.priority || 'P2'}
-                      </span>
-                      <span
-                        style={
-                          bug.status === 'RESOLVED'
-                            ? {
-                                backgroundColor: 'var(--status-success-bg)',
-                                color: 'var(--status-success-text)',
-                                borderColor: 'var(--status-success-border)',
-                              }
-                            : undefined
-                        }
-                        className={`text-xs px-2 py-0.5 rounded border ${
-                          bug.status === 'RESOLVED'
-                            ? 'font-medium'
-                            : 'border-border bg-surface-subtle text-muted'
-                        }`}
-                      >
-                        {bug.status === 'RESOLVED' ? 'Resolved' : 'Completed'}
-                      </span>
-                    </div>
-                  </div>
+                  <span
+                    style={getSeverityPillStyle(sevLabel)}
+                    className="w-[82px] text-center py-0.5 rounded-full text-xs font-semibold shrink-0"
+                  >
+                    {sevLabel}
+                  </span>
+                  <span className="flex-[1_1_240px] font-medium text-text min-w-0 truncate">
+                    {bug.title}
+                  </span>
+                  <span className="w-[130px] text-muted text-sm shrink-0 truncate">
+                    {bug.component || 'General'}
+                  </span>
+                  <span className="w-[70px] text-muted text-sm shrink-0">
+                    {statusLabel}
+                  </span>
                 </Link>
-              </li>
-            ))}
-          </ul>
+              );
+            })}
+          </div>
 
           {totalPages > 1 && (
-            <div className="px-4 py-3 border-t border-border bg-surface-subtle flex items-center justify-between text-xs text-muted">
+            <div className="px-5 py-3 border-t border-border bg-surface-subtle flex items-center justify-between text-xs text-muted">
               <span>
                 Page {safePage} of {totalPages} ({filtered.length} total)
               </span>
@@ -240,25 +225,23 @@ export default function HistoryPage() {
                   type="button"
                   disabled={safePage <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-border bg-surface text-text disabled:opacity-40"
+                  className="min-h-[44px] px-3.5 rounded-[10px] border border-border bg-surface text-text disabled:opacity-40"
                 >
-                  <ChevronLeft className="w-3.5 h-3.5" />
                   Previous
                 </button>
                 <button
                   type="button"
                   disabled={safePage >= totalPages}
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-border bg-surface text-text disabled:opacity-40"
+                  className="min-h-[44px] px-3.5 rounded-[10px] border border-border bg-surface text-text disabled:opacity-40"
                 >
                   Next
-                  <ChevronRight className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
           )}
         </div>
       )}
-    </div>
+    </main>
   );
 }

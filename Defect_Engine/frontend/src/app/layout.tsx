@@ -1,10 +1,29 @@
 import type { Metadata } from 'next';
+import { Inter, JetBrains_Mono, Space_Grotesk } from 'next/font/google';
 import './globals.css';
 import { ThemeProvider } from '@/context/ThemeContext';
 import { TopBar } from '@/components/TopBar';
 
+const spaceGrotesk = Space_Grotesk({
+  subsets: ['latin'],
+  weight: ['500', '700'],
+  variable: '--font-heading',
+});
+
+const inter = Inter({
+  subsets: ['latin'],
+  weight: ['400', '500', '600'],
+  variable: '--font-sans',
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['latin'],
+  weight: ['400', '500'],
+  variable: '--font-mono',
+});
+
 export const metadata: Metadata = {
-  title: 'DefectMind | Autonomous Defect Triage',
+  title: 'DefectMind',
   description: 'Autonomous defect triage, log parsing, RAG duplicate detection, and remediation guidance',
 };
 
@@ -12,7 +31,8 @@ const THEME_INIT_SCRIPT = `
 (function() {
   try {
     var saved = localStorage.getItem('defectmind-theme');
-    var dark = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+    var prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+    var dark = saved ? saved === 'dark' : !prefersLight;
     var root = document.documentElement;
     if (dark) {
       root.classList.add('dark');
@@ -33,16 +53,20 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`${spaceGrotesk.variable} ${inter.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="bg-bg text-text antialiased font-sans min-h-screen flex flex-col">
         <ThemeProvider>
           <TopBar />
-          <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+          <div className="flex-1 w-full">
             {children}
-          </main>
+          </div>
         </ThemeProvider>
       </body>
     </html>

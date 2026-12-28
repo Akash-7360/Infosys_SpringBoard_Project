@@ -74,7 +74,7 @@ export default function TriagePage() {
   };
 
   if (isStreaming) {
-    return <PipelineTracker steps={steps} />;
+    return <PipelineTracker title={values.title} steps={steps} />;
   }
 
   return (

@@ -3,7 +3,6 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Terminal } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
 
 const NAV_ITEMS = [
@@ -17,23 +16,33 @@ export const TopBar: React.FC = () => {
 
   const isActive = (href: string) => {
     if (href === '/') return pathname === '/';
+    if (href === '/history') return pathname.startsWith('/history') || pathname.startsWith('/reports');
     return pathname.startsWith(href);
   };
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-surface transition-colors duration-150">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+    <header className="sticky top-0 z-30 border-b border-border bg-surface">
+      <div className="max-w-6xl mx-auto px-4 sm:px-8 py-2.5 flex flex-wrap items-center gap-3 sm:gap-6">
         <Link
           href="/"
-          className="flex items-center gap-2 text-text font-semibold tracking-tight shrink-0"
+          className="flex items-center gap-2.5 font-heading font-bold text-[18px] text-text shrink-0"
         >
-          <span className="w-7 h-7 rounded-md bg-accent text-on-accent flex items-center justify-center">
-            <Terminal className="w-4 h-4" />
-          </span>
-          <span className="text-base">DefectMind</span>
+          <svg
+            width="26"
+            height="26"
+            viewBox="0 0 26 26"
+            aria-hidden="true"
+            fill="none"
+            stroke="var(--accent)"
+            strokeWidth="2"
+          >
+            <path d="M13 2 23 7.5v11L13 24 3 18.5v-11z" />
+            <circle cx="13" cy="13" r="3.5" fill="var(--accent)" />
+          </svg>
+          <span>DefectMind</span>
         </Link>
 
-        <nav aria-label="Primary" className="flex items-center gap-1 sm:gap-2">
+        <nav aria-label="Primary" className="flex items-center gap-1 flex-1">
           {NAV_ITEMS.map((item) => {
             const active = isActive(item.href);
             return (
@@ -41,10 +50,10 @@ export const TopBar: React.FC = () => {
                 key={item.href}
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
-                className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors duration-150 ${
+                className={`min-h-[44px] px-3.5 sm:px-4 inline-flex items-center rounded-[10px] font-medium text-sm transition-colors duration-150 ${
                   active
-                    ? 'bg-accent text-on-accent'
-                    : 'text-muted hover:text-text hover:bg-surface-subtle'
+                    ? 'bg-surface-subtle text-text'
+                    : 'text-muted hover:text-text'
                 }`}
               >
                 {item.label}
