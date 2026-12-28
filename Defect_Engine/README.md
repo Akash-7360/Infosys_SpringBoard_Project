@@ -116,10 +116,11 @@ python3 scripts/demo_showcase.py
 
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `POST` | `/api/v1/bugs/submit` | Submit defect (JSON or multipart log upload) and execute 5-agent LangGraph workflow |
+| `POST` | `/api/v1/bugs/submit` | Submit defect (JSON/form or multipart `.log`/`.txt`/`.json` upload) and execute 5-agent LangGraph workflow |
+| `POST` | `/api/v1/bugs/submit/stream` | Streaming Server-Sent Events (SSE) submit reporting each of the 5 agents as it starts and finishes |
 | `GET` | `/api/v1/bugs/submissions` | List all historical defect submission reports |
 | `GET` | `/api/v1/bugs/submissions/{id}` | Get detailed defect diagnosis, root cause, diff patch, and duplicate matrix |
-| `POST` | `/api/v1/bugs/submissions/{id}/resolve` | **Milestone 4.2**: Confirm resolution and ingest 3 chunks into ChromaDB knowledge base |
+| `POST` | `/api/v1/bugs/submissions/{id}/resolve` | **Milestone 4.2**: Idempotent resolution confirmation and 3-chunk ChromaDB ingestion |
 | `GET` | `/api/v1/bugs/knowledge-base/stats` | **Milestone 4.2**: Retrieve knowledge base chunk counts and growth stats |
-| `GET` | `/api/v1/bugs/analytics/patterns` | **Milestone 4.1**: Retrieve systemic defect pattern analytics, themes & hotspots |
+| `GET` | `/api/v1/bugs/analytics/patterns` | **Milestone 4.1**: Retrieve systemic defect pattern analytics from user-submitted defects |
 | `POST` | `/api/v1/bugs/search-similar` | Hybrid cosine vector search over ChromaDB historical defects |
